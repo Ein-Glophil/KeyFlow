@@ -1,0 +1,30 @@
+# ---- 运行期生成（含个人数据，不要提交）----
+keyflow.json
+keystats.json
+profiles/
+keyflow.log
+crash.log
+crash-*.log
+overlay.log
+
+# ---- 构建 / 换版产物 ----
+dist/
+*.pending.exe
+*.next.exe
+*.new.exe
+KeyFlowDebug*.exe
+KeyOverlayDebug*.exe
+_backup_*.exe
+
+# ---- 设计预览程序（不参与产品编译）----
+_preview/
+
+# ---- 证书（自签名实验留下的话）----
+certs/
+
+# ---- 编辑器 / 系统杂物 ----
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini
