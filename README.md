@@ -89,9 +89,9 @@
 
 ## 更多文档
 
-- [编辑器 / 多套配置 / 鼠标键](docs/编辑器.md)
-- [配置文件与文件说明](docs/配置.md)
-- [编译与自检](docs/编译与自检.md)
+- [编辑器 / 多套配置 / 鼠标键](docs/editor.md)
+- [配置文件与文件说明](docs/config.md)
+- [编译与自检](docs/build.md)
 - [更新日志](CHANGELOG.md)
 
 ## 已知限制

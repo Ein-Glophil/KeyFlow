@@ -8,12 +8,13 @@
 
 ### 文档
 
-- README 精简到 121 行：编辑器 / 多套配置 / 鼠标键移到 `docs/编辑器.md`，字段表与文件说明移到 `docs/配置.md`，编译与自检移到 `docs/编译与自检.md`
+- README 精简到 121 行：编辑器 / 多套配置 / 鼠标键移到 `docs/editor.md`，字段表与文件说明移到 `docs/config.md`，编译与自检移到 `docs/build.md`
 - README 徽章合并成一行（原来的四个徽章贴在一起没有间距）
 
 ### 其他
 
 - GitHub 用户名更名，仓库地址迁移到 `Ein-Glophil/KeyFlow`，README 与文档里的链接同步更新
+- `docs/` 三个文件名改为英文（`editor.md` / `config.md` / `build.md`），链接同步更新
 
 ## [v1.2.0] - 2026-12-08
 
