@@ -4,6 +4,13 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [未发布]
+
+### 文档
+
+- README 精简到 121 行：编辑器 / 多套配置 / 鼠标键移到 `docs/编辑器.md`，字段表与文件说明移到 `docs/配置.md`，编译与自检移到 `docs/编译与自检.md`
+- README 徽章合并成一行（原来的四个徽章贴在一起没有间距）
+
 ## [v1.2.0] - 2026-12-08
 
 ### 修复
