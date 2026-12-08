@@ -1,10 +1,10 @@
-# 更新日志
+﻿# 更新日志
 
 本项目的所有重要改动都记录在这里。
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [未发布]
+## [v1.3.0] - 2026-12-08
 
 ### 新增
 

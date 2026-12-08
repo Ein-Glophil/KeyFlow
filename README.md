@@ -1,8 +1,8 @@
-# KeyFlow 按键悬浮窗
+﻿# KeyFlow 按键悬浮窗
 
-![版本](https://img.shields.io/badge/version-1.2.0-38E1B0) ![平台](https://img.shields.io/badge/platform-Windows%20x64-blue) ![许可](https://img.shields.io/badge/license-MIT-green) [![更新日志](https://img.shields.io/badge/changelog-%E6%9F%A5%E7%9C%8B-38E1B0)](CHANGELOG.md)
+![版本](https://img.shields.io/badge/version-1.3.0-38E1B0) ![平台](https://img.shields.io/badge/platform-Windows%20x64-blue) ![许可](https://img.shields.io/badge/license-MIT-green) [![更新日志](https://img.shields.io/badge/changelog-%E6%9F%A5%E7%9C%8B-38E1B0)](CHANGELOG.md)
 
-**v1.2.0 ｜ 2026 ｜ [下载](https://github.com/Ein-Glophil/KeyFlow/releases/latest)**
+**v1.3.0 ｜ 2026 ｜ [下载](https://github.com/Ein-Glophil/KeyFlow/releases/latest)**
 
 从 [JipperKeyViewer](https://github.com/adofaiex/JipperKeyViewer)（ADOFAI 的按键显示 mod）取灵感做的**独立小软件**：不依赖游戏、不依赖 mod 加载器，直接在自己电脑上悬浮显示按键状态、计数、KPS 和键流特效。
 
@@ -41,8 +41,8 @@
 
 | 包 | 内容 | 适合 |
 | --- | --- | --- |
-| `KeyFlow-v1.2.0-win64.zip` | `KeyFlow.exe` + 本 README | 只想用 |
-| `KeyFlow-v1.2.0-src.zip` | `src\` 全部源码 + `docs\` 文档 + 构建脚本 | 想改 / 自己编译 |
+| `KeyFlow-v1.3.0-win64.zip` | `KeyFlow.exe` + 本 README | 只想用 |
+| `KeyFlow-v1.3.0-src.zip` | `src\` 全部源码 + `docs\` 文档 + 构建脚本 | 想改 / 自己编译 |
 
 1. 解压到**普通目录**（不要放 `Program Files`，那里写不进配置）
 2. 双击 `KeyFlow.exe`（或 `run.cmd`）
@@ -116,4 +116,4 @@
 
 ---
 
-作者 / Author：**Ein_Glophil** ｜ KeyFlow v1.2.0 ｜ 2026
+作者 / Author：**Ein_Glophil** ｜ KeyFlow v1.3.0 ｜ 2026
