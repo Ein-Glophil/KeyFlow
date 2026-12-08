@@ -1,4 +1,4 @@
-﻿# KeyFlow 按键悬浮窗
+# KeyFlow 按键悬浮窗
 
 ![版本](https://img.shields.io/badge/version-1.3.0-38E1B0) ![平台](https://img.shields.io/badge/platform-Windows%20x64-blue) ![许可](https://img.shields.io/badge/license-MIT-green) [![更新日志](https://img.shields.io/badge/changelog-%E6%9F%A5%E7%9C%8B-38E1B0)](CHANGELOG.md)
 
