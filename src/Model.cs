@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -76,6 +76,7 @@ namespace KeyOverlay
         public int GridStep = 8;
         public bool Snap = true;
         public bool BootFlash = true;
+        public bool FrameStats = false;
         public string Profile = "";
         public Theme Theme = new Theme();
         public RainSettings Rain = new RainSettings();
@@ -284,6 +285,7 @@ namespace KeyOverlay
             dst.WindowY = src.WindowY;
             dst.GridStep = src.GridStep;
             dst.Snap = src.Snap;
+        dst.FrameStats = src.FrameStats;
             dst.Profile = src.Profile;
             dst.Theme = src.Theme;
             dst.Rain = src.Rain;
@@ -315,6 +317,7 @@ namespace KeyOverlay
             d["gridStep"] = c.GridStep;
             d["snap"] = c.Snap;
             d["bootFlash"] = c.BootFlash;
+        d["frameStats"] = c.FrameStats;
             if (!string.IsNullOrEmpty(c.Profile)) d["profile"] = c.Profile;
             if (c.WindowX != double.MinValue) d["windowX"] = c.WindowX;
             if (c.WindowY != double.MinValue) d["windowY"] = c.WindowY;
@@ -393,6 +396,7 @@ namespace KeyOverlay
             if (c.GridStep < 1) c.GridStep = 8;
             c.Snap = Json.Bool(d, "snap", true);
             c.BootFlash = Json.Bool(d, "bootFlash", true);
+        c.FrameStats = Json.Bool(d, "frameStats", false);
             c.Profile = Json.Str(d, "profile", "");
 
             Dictionary<string, object> t = Json.AsDict(Get(d, "theme"));

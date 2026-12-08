@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 using System.Windows.Threading;
 
 namespace KeyOverlay
@@ -44,21 +46,63 @@ namespace KeyOverlay
             dispatcher = d;
         }
 
+        private Thread hookThread;
+        private uint hookThreadId;
+        private DispatcherTimer drainTimer;
+        private ConcurrentQueue<HookEvent> queue = new ConcurrentQueue<HookEvent>();
+
+        private struct HookEvent
+        {
+            public int Vk;
+            public bool Down;
+        }
+
         public void Start()
         {
-            proc = HookProc;
-            IntPtr hmod = Native.GetModuleHandle(null);
-            hook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, proc, hmod, 0);
-            Program.Log("HOOK install hmod=" + hmod + " hook=" + hook + " err=" + Marshal.GetLastWin32Error());
+            if (hookThread != null) return;
 
-            // 鼠标键（左/右/中/侧1/侧2）走同一个计数通道
-            mouseProc = MouseHookProc;
-            mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, mouseProc, hmod, 0);
-            Program.Log("MOUSEHOOK install hook=" + mouseHook + " err=" + Marshal.GetLastWin32Error());
+            hookThread = new Thread(HookLoop);
+            hookThread.IsBackground = true;
+            hookThread.Name = "KeyFlow Hook";
+            hookThread.Start();
+
+            drainTimer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher);
+            drainTimer.Interval = TimeSpan.FromMilliseconds(16);
+            drainTimer.Tick += OnDrainTick;
+            drainTimer.Start();
         }
 
         public void Stop()
         {
+            if (drainTimer != null)
+            {
+                drainTimer.Stop();
+                drainTimer.Tick -= OnDrainTick;
+                drainTimer = null;
+            }
+            if (hookThread != null)
+            {
+                if (hookThreadId != 0) Native.PostThreadMessage(hookThreadId, Native.WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+                hookThread.Join(1000);
+                hookThread = null;
+                hookThreadId = 0;
+            }
+        }
+
+        private void HookLoop()
+        {
+            hookThreadId = (uint)Native.GetCurrentThreadId();
+            proc = HookProc;
+            mouseProc = MouseHookProc;
+            IntPtr hmod = Native.GetModuleHandle(null);
+            hook = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, proc, hmod, 0);
+            mouseHook = Native.SetWindowsHookEx(Native.WH_MOUSE_LL, mouseProc, hmod, 0);
+            Program.Log("HOOK thread=" + hookThreadId + " key=" + hook + " mouse=" + mouseHook
+                + " err=" + Marshal.GetLastWin32Error());
+
+            Native.MSG msg;
+            while (Native.GetMessage(out msg, IntPtr.Zero, 0, 0) > 0) { }
+
             if (hook != IntPtr.Zero)
             {
                 Native.UnhookWindowsHookEx(hook);
@@ -69,6 +113,33 @@ namespace KeyOverlay
                 Native.UnhookWindowsHookEx(mouseHook);
                 mouseHook = IntPtr.Zero;
             }
+            Program.Log("HOOK 线程退出");
+        }
+
+        private void OnDrainTick(object sender, EventArgs e)
+        {
+            Drain();
+        }
+
+        private void Drain()
+        {
+            HookEvent ev;
+            int guard = 0;
+            while (guard++ < 512 && queue.TryDequeue(out ev))
+            {
+                if (ev.Down) PressKey(ev.Vk);
+                else ReleaseKey(ev.Vk);
+            }
+        }
+
+        private void Enqueue(int vk, bool down)
+        {
+            if (vk <= 0) return;
+            if (queue.Count > 4096) return;
+            HookEvent ev = new HookEvent();
+            ev.Vk = vk;
+            ev.Down = down;
+            queue.Enqueue(ev);
         }
 
         public void Dispose()
@@ -114,15 +185,9 @@ namespace KeyOverlay
                     int vk = MouseVk(msg, lParam);
                     if (vk > 0)
                     {
-                        if (IsMouseDownMsg(msg))
-                        {
-                            if (mouseHits < 5) { mouseHits++; Program.Log("MOUSE down vk=" + vk); }
-                            dispatcher.BeginInvoke(new Action<int>(PressKey), vk);
-                        }
-                        else
-                        {
-                            dispatcher.BeginInvoke(new Action<int>(ReleaseKey), vk);
-                        }
+                        bool dn = IsMouseDownMsg(msg);
+                        if (dn && mouseHits < 5) { mouseHits++; Program.Log("MOUSE down vk=" + vk); }
+                        Enqueue(vk, dn);
                     }
                 }
             }
@@ -139,13 +204,13 @@ namespace KeyOverlay
                     Native.KBDLLHOOKSTRUCT info = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.KBDLLHOOKSTRUCT));
                     int vk = (int)(info.vkCode & 0xFF);
                     if (hookHits < 5) { hookHits++; Program.Log("HOOK down vk=" + vk); }
-                    dispatcher.BeginInvoke(new Action<int>(PressKey), vk);
+                    Enqueue(vk, true);
                 }
                 else if (msg == Native.WM_KEYUP || msg == Native.WM_SYSKEYUP)
                 {
                     Native.KBDLLHOOKSTRUCT info = (Native.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Native.KBDLLHOOKSTRUCT));
                     int vk = (int)(info.vkCode & 0xFF);
-                    dispatcher.BeginInvoke(new Action<int>(ReleaseKey), vk);
+                    Enqueue(vk, false);
                 }
             }
             return Native.CallNextHookEx(hook, nCode, wParam, lParam);
@@ -241,34 +306,6 @@ namespace KeyOverlay
         }
 
 
-        private int[] watch = new int[0];
-        public int PollHits;
-
-        public void SetWatch(int[] vks)
-        {
-            watch = vks == null ? new int[0] : vks;
-        }
-
-        // 后备通道：低级钩子在某些环境（低完整性/被安全软件拦）收不到事件时，
-        // 用 GetAsyncKeyState 采样补齐，避免"按了没反应"。
-        public void Poll()
-        {
-            for (int i = 0; i < watch.Length; i++)
-            {
-                int vk = watch[i];
-                if (vk < 0 || vk > 255) continue;
-                bool isDown = (Native.GetAsyncKeyState(vk) & 0x8000) != 0;
-                if (isDown && !down[vk])
-                {
-                    if (PollHits < 5) { PollHits++; Program.Log("POLL down vk=" + vk); }
-                    PressKey(vk);
-                }
-                else if (!isDown && down[vk])
-                {
-                    ReleaseKey(vk);
-                }
-            }
-        }
         public void InjectTest(int vk)
         {
             if (vk < 0 || vk > 255) return;

@@ -1,10 +1,10 @@
-# KeyFlow 按键悬浮窗
+﻿# KeyFlow 按键悬浮窗
 
-![版本](https://img.shields.io/badge/version-1.1.0-38E1B0)
+![版本](https://img.shields.io/badge/version-1.2.0-38E1B0)
 ![平台](https://img.shields.io/badge/platform-Windows%20x64-blue)
 ![许可](https://img.shields.io/badge/license-MIT-green)
 
-**v1.1.0 ｜ 2026 ｜ [下载](https://github.com/EinGlophil/KeyFlow/releases/latest)**
+**v1.2.0 ｜ 2026 ｜ [下载](https://github.com/EinGlophil/KeyFlow/releases/latest)**
 
 从 [JipperKeyViewer](https://github.com/adofaiex/JipperKeyViewer)（ADOFAI 的按键显示 mod）取灵感做的**独立小软件**：不依赖游戏、不依赖 mod 加载器，直接在自己电脑上悬浮显示按键状态、计数、KPS 和键流特效。
 
@@ -42,8 +42,8 @@
 
 | 包 | 内容 | 适合 |
 | --- | --- | --- |
-| `KeyFlow-v1.1.0-win64.zip` | `KeyFlow.exe` + 本 README | 只想用 |
-| `KeyFlow-v1.1.0-src.zip` | `src\` 全部源码 + 构建脚本 | 想改 / 自己编译 |
+| `KeyFlow-v1.2.0-win64.zip` | `KeyFlow.exe` + 本 README | 只想用 |
+| `KeyFlow-v1.2.0-src.zip` | `src\` 全部源码 + 构建脚本 | 想改 / 自己编译 |
 
 1. 解压到**普通目录**（不要放 `Program Files`，那里写不进配置）
 2. 双击 `KeyFlow.exe`（或 `run.cmd`）
@@ -80,6 +80,28 @@
 - `ok=True` + 有位置：注册成功，只是被收进 `^` 溢出区
 - `ok=False`：系统拒绝注册（受限账户 / 沙箱 / 远程会话），用右上角小方块或三个热键代替
 - 资源管理器重启后会自动重新注册
+
+## 直播 / OBS 采集
+
+悬浮窗是透明的分层置顶窗口，两种采集方式都能用：
+
+**方式一：显示器采集**（零配置）
+
+直接采集带按键条的那个显示器，所见即所得，缺点是会把桌面其他内容一起拍进去。
+
+**方式二：窗口采集**（只要按键条）
+
+1. 来源 → ＋ → **窗口采集**
+2. 窗口选 `[KeyFlow.exe]: KeyFlow Overlay`
+3. 采集方式选「**新版 Windows 10/11 (WGC)**」；老系统用「BitBlt」
+4. 悬浮窗拖动位置、改尺寸，采集画面会跟着变（同一窗口句柄）
+
+**窗口列表里找不到 KeyFlow？** 两种情况：
+
+- v1.2.0 之前：窗口没有标题，列表里可能是空白项或 `[KeyFlow.exe]: `
+- 程序没在运行：先启动，列表会自动刷新
+
+需要说明：v1.2.0 起悬浮窗去掉了 `WS_EX_TOOLWINDOW`，所以它**会出现在 Alt+Tab 里**——但 Alt+Tab 显示的是 DWM 缩略图，透明区域在缩略图里是空的，只看到统计条那块不透明底，属于正常现象。
 
 ## 编辑器
 
@@ -290,10 +312,26 @@ KeyFlow.exe --selftest-profiles          :: 多配置增删改
 | `run.cmd` | 双击启动 |
 | `update.cmd` | 新旧 exe 换版用（等旧进程退出再替换） |
 
+## 更新日志
+
+### v1.2.0（2026-12-08）
+
+- **修复输入法卡顿**：键盘钩子挪到独立线程，按键处理不再堵 UI 线程
+- **去掉全局轮询**：删除每 12ms 一次的 `GetAsyncKeyState` 扫描，只保留钩子
+- **文本渲染缓存**：每帧只重建变化的数字，106 键布局下不再每帧新建上万对象
+- **空闲停帧**：静止 1.5 秒自动停止重绘，空闲 CPU 降到约 0%，按键立刻唤醒
+- **OBS 可采集**：悬浮窗加标题、去掉 `WS_EX_TOOLWINDOW`，「窗口采集」直接能选到
+- **帧耗时统计**：配置 `"frameStats": true` 时，日志每 5 秒输出 `FRAME fps=... handlerAvg=...ms`
+
+### v1.1.0（2026-12-05）
+
+- 鼠标计数：左 / 右 / 中 / 侧1 / 侧2 当普通按键，计数、历史、键流、统计条全包
+- 工具栏「＋ 鼠标键 ▾」一键生成 2 / 3 / 5 键组合，可重复添加
+- 自定义节点、多套配置、历史计数、网格吸附、窗口夹进屏幕
 ## 已知限制
 
 - 只做了「按键显示」这一路：不含原 mod 的 `.jkv` 分享包、视频按键节点、FreeMake 的完整节点图（本软件用「固定布局 + 节点属性编辑」代替）
-- 输入走双通道：低级键盘钩子（即时）+ `GetAsyncKeyState` 轮询兜底（约 12ms 一次），任一路通就能反应；游戏以管理员权限运行时，本程序必须同样管理员启动
+- 输入只走低级键盘钩子，跑在独立线程（不占 UI 线程）；游戏以管理员权限运行时，本程序必须同样管理员启动，否则收不到提权窗口的按键
 - 需要 x64 Windows；配置与日志写在 exe 同目录，所以不要放 `Program Files`
 - 全局键盘钩子可能被部分反作弊系统判定为可疑程序，带反作弊的网游里谨慎使用
 - 强杀进程 / 断电会丢本次运行的历史计数增量（只影响未写盘的增量）
@@ -311,4 +349,4 @@ KeyFlow.exe --selftest-profiles          :: 多配置增删改
 
 ---
 
-作者 / Author：**Ein_Glophil** ｜ KeyFlow v1.1.0 ｜ 2026
+作者 / Author：**Ein_Glophil** ｜ KeyFlow v1.2.0 ｜ 2026

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
+using System.Text;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -18,6 +19,7 @@ namespace KeyOverlay
         private OverlaySurface surface;
         private double[] anim = new double[256];
         private DateTime lastFrame = DateTime.UtcNow;
+        private DateTime lastActivity = DateTime.UtcNow;
         private bool interactive;
         private bool rendering;
 
@@ -32,6 +34,7 @@ namespace KeyOverlay
             Background = Brushes.Transparent;
             Topmost = true;
             ShowInTaskbar = false;
+            Title = "KeyFlow Overlay";
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.Manual;
             SnapsToDevicePixels = false;
@@ -76,12 +79,33 @@ namespace KeyOverlay
         private void OnSourceInitialized(object sender, EventArgs e)
         {
             ApplyClickThrough(!interactive);
+            LogWindowInfo();
+        }
+
+        private void LogWindowInfo()
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+
+            StringBuilder cls = new StringBuilder(256);
+            Native.GetClassName(hwnd, cls, cls.Capacity);
+
+            int ex = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
+            uint affinity = 0;
+            Native.GetWindowDisplayAffinity(hwnd, out affinity);
+            Native.RECT r = new Native.RECT();
+            Native.GetWindowRect(hwnd, out r);
+
+            Program.Log("WINDOW title=" + Title + " class=" + cls.ToString()
+                + " hwnd=0x" + hwnd.ToInt64().ToString("X")
+                + " ex=0x" + ex.ToString("X8")
+                + " affinity=" + affinity
+                + " rect=" + r.Left + "," + r.Top + "," + (r.Right - r.Left) + "x" + (r.Bottom - r.Top));
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
             LayoutWindow();
-            RefreshWatch();
             StartRendering();
         }
 
@@ -96,7 +120,9 @@ namespace KeyOverlay
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
             if (hwnd == IntPtr.Zero) return;
             int ex = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
-            ex |= Native.WS_EX_TOOLWINDOW;
+            // 临时（H2b）：去掉 TOOLWINDOW，否则 OBS 的窗口列表会过滤掉这个窗口。
+            // 副作用：Alt+Tab / 任务栏可能多出一项，验证完再决定去留。
+            ex &= ~Native.WS_EX_TOOLWINDOW;
             if (through)
             {
                 ex |= Native.WS_EX_TRANSPARENT | Native.WS_EX_NOACTIVATE;
@@ -157,7 +183,6 @@ namespace KeyOverlay
             rain.Clear();
             Array.Clear(anim, 0, anim.Length);
             surface.ClearCaches();
-            RefreshWatch();
             LayoutWindow();
             surface.InvalidateVisual();
         }
@@ -180,9 +205,11 @@ namespace KeyOverlay
         {
             if (vk < 0 || vk >= 256) return;
             anim[vk] = 1.0;
+            lastActivity = DateTime.UtcNow;
+            // T4：空闲停帧后，按键要把渲染叫起来
+            if (!rendering) StartRendering();
         }
 
-        private DateTime lastPoll = DateTime.MinValue;
         private double[] emitAcc = new double[256];
 
         /// <summary>
@@ -222,16 +249,11 @@ namespace KeyOverlay
             }
         }
 
-        public void RefreshWatch()
-        {
-            List<int> l = new List<int>();
-            foreach (Node n in cfg.Nodes)
-            {
-                if (n.Vk > 0 && !l.Contains(n.Vk)) l.Add(n.Vk);
-            }
-            engine.SetWatch(l.ToArray());
-            Program.Log("watch keys=" + l.Count);
-        }
+        private readonly System.Diagnostics.Stopwatch frameWatch = new System.Diagnostics.Stopwatch();
+        private long statFrames;
+        private double statMsSum;
+        private double statMsMax;
+        private DateTime statSince = DateTime.UtcNow;
 
         private void StartRendering()
         {
@@ -256,6 +278,8 @@ namespace KeyOverlay
             if (dt > 0.25) dt = 0.25;
             lastFrame = now;
 
+            if (cfg.FrameStats) frameWatch.Restart();
+
             double k = Math.Min(1.0, dt * 16.0);
             for (int i = 0; i < 256; i++)
             {
@@ -267,13 +291,55 @@ namespace KeyOverlay
             EmitRain(dt);
             engine.Prune();
 
-            // 采样兜底：每 ~12ms 用 GetAsyncKeyState 核对一次，钩子失效也能出效果
-            if ((now - lastPoll).TotalMilliseconds >= 12)
+            if (cfg.FrameStats)
             {
-                lastPoll = now;
-                engine.Poll();
+                frameWatch.Stop();
+                LogFrameStats(now);
             }
+
+            // T4（B3）：有动画/键流就跟着屏幕刷新率画，全部静止 1.5 秒后停掉渲染
+            bool active = rain.Drops.Count > 0;
+            if (!active)
+            {
+                for (int i = 0; i < 256; i++)
+                {
+                    if (anim[i] > 0.002) { active = true; break; }
+                }
+            }
+            if (active) lastActivity = now;
+            else if ((now - lastActivity).TotalSeconds > 1.5)
+            {
+                surface.InvalidateVisual();
+                StopRendering();
+                return;
+            }
+
             surface.InvalidateVisual();
+        }
+
+        // T5：开启 frameStats 后每 5 秒写一行，用来对比优化前后
+        private void LogFrameStats(DateTime now)
+        {
+            statFrames++;
+            double handlerMs = frameWatch.Elapsed.TotalMilliseconds;
+            statMsSum += handlerMs;
+            if (handlerMs > statMsMax) statMsMax = handlerMs;
+
+            double secs = (now - statSince).TotalSeconds;
+            if (secs < 5.0 || statFrames <= 0) return;
+
+            double fps = statFrames / secs;
+            double avg = statMsSum / statFrames;
+            Program.Log("FRAME fps=" + fps.ToString("F1")
+                + " handlerAvg=" + avg.ToString("F2") + "ms"
+                + " handlerMax=" + statMsMax.ToString("F2") + "ms"
+                + " frames=" + statFrames
+                + " keys=" + (cfg.Nodes != null ? cfg.Nodes.Count : 0));
+
+            statFrames = 0;
+            statMsSum = 0;
+            statMsMax = 0;
+            statSince = now;
         }
 
         public double AnimOf(int vk)
