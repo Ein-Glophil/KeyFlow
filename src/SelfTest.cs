@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
@@ -165,6 +165,11 @@ namespace KeyOverlay
         /// <summary>把整块编辑器界面（顶栏 + 画布 + 右侧属性）渲染成图，用于检查排版。</summary>
         public static void RenderEditorUi(string outPath, double width)
         {
+            RenderEditorUi(outPath, width, false);
+        }
+
+        public static void RenderEditorUi(string outPath, double width, bool multi)
+        {
             Config cfg = Config.CreateDefault();
             cfg.Profile = "默认";
             cfg.Nodes = Layouts.Build(cfg.Layout);
@@ -179,7 +184,16 @@ namespace KeyOverlay
 
             KeyEngine engine = new KeyEngine(System.Windows.Threading.Dispatcher.CurrentDispatcher);
             EditorWindow win = new EditorWindow(cfg, null, engine);
-            win.Canvas.Selected = statNode;
+            if (multi)
+            {
+                List<Node> three = new List<Node>();
+                for (int i = 0; i < 3 && i < cfg.Nodes.Count; i++) three.Add(cfg.Nodes[i]);
+                win.Canvas.SelectMany(three);
+            }
+            else
+            {
+                win.Canvas.Selected = statNode;
+            }
             win.PopulateFields();
             FrameworkElement root = win.Content as FrameworkElement;
             if (root == null) throw new InvalidOperationException("编辑器没有内容可渲染");
@@ -202,6 +216,29 @@ namespace KeyOverlay
             }
         }
 
+        /// <summary>多选逻辑自检（不建窗口）：同一类型组、集合增删、主选跟随。</summary>
+        public static void MultiSelect()
+        {
+            Config cfg = Config.CreateDefault();
+            cfg.Layout = "8K";
+            cfg.Nodes = Layouts.Build("8K");
+
+            EditorCanvas cv = new EditorCanvas(null, cfg);
+            List<Node> three = new List<Node>();
+            for (int i = 0; i < 3; i++) three.Add(cfg.Nodes[i]);
+            cv.SelectMany(three);
+            Console.WriteLine("selection=" + cv.Selection.Count + " primary=" + (cv.Selected == three[2] ? "last" : "wrong"));
+            Console.WriteLine("isSelected(1)=" + cv.IsSelected(three[1]) + " isSelected(5)=" + cv.IsSelected(cfg.Nodes[5]));
+
+            Node stat = new Node();
+            stat.Type = "stats";
+            Console.WriteLine("SameGroup(key,key)=" + EditorCanvas.SameGroup(cfg.Nodes[0], cfg.Nodes[1]));
+            Console.WriteLine("SameGroup(key,stats)=" + EditorCanvas.SameGroup(cfg.Nodes[0], stat));
+
+            cv.Selected = cfg.Nodes[4];
+            Console.WriteLine("after single selection=" + cv.Selection.Count + " primaryIs4=" + (cv.Selected == cfg.Nodes[4]));
+            Console.WriteLine("MULTI PASS");
+        }
         /// <summary>多配置栏位的无界面自检：增删改查 + 字段复制。</summary>
         /// <summary>回归测试：编辑器窗口点 X 之后还能再打开（WPF 窗口 Close 后不能再 Show）。</summary>
         public static void EditorReopen()

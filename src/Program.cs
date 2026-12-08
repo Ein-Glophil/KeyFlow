@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -108,7 +108,13 @@ namespace KeyOverlay
             {
                 double rw = 1180;
                 if (args.Length >= 3) double.TryParse(args[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rw);
-                SelfTest.RenderEditorUi(args[1], rw);
+                bool multi = args.Length >= 4 && args[3] == "multi";
+                SelfTest.RenderEditorUi(args[1], rw, multi);
+                return;
+            }
+if (args.Length >= 1 && args[0] == "--selftest-multi")
+            {
+                SelfTest.MultiSelect();
                 return;
             }
             if (args.Length >= 1 && args[0] == "--selftest-canvas")

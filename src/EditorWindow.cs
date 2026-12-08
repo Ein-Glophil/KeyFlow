@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Windows;
@@ -22,6 +22,9 @@ namespace KeyOverlay
         private ComboBox cbStep, cbProfile;
         private Button btnMoveLock;
         private TextBox tbScale;
+        private TextBlock selHeader;
+        private Button btnApply;
+        private Button btnCapture;
         private bool loadingProfile;
         private TextBlock status;
         private bool captureMode;
@@ -185,7 +188,8 @@ namespace KeyOverlay
             ScrollViewer rightScroll = new ScrollViewer();
             rightScroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             StackPanel props = new StackPanel();
-            props.Children.Add(Header("选中节点"));
+            selHeader = Header("选中节点");
+            props.Children.Add(selHeader);
             cbStatsKps = new CheckBox();
             cbStatsKps.Content = "显示 KPS";
             cbStatsKps.Margin = new Thickness(0, 10, 0, 0);
@@ -197,7 +201,8 @@ namespace KeyOverlay
             tbPrefix = Field(props, "前缀文字（可空）");
             tbLabel = Field(props, "显示文字");
             tbVk = Field(props, "虚拟键码 (VK)");
-            props.Children.Add(Btn("按键捕获", delegate { StartCapture(); }));
+            btnCapture = Btn("按键捕获", delegate { StartCapture(); });
+            props.Children.Add(btnCapture);
             tbX = Field(props, "X");
             tbY = Field(props, "Y");
             tbW = Field(props, "宽");
@@ -218,7 +223,8 @@ namespace KeyOverlay
             props.Children.Add(cbCount);
 
 
-            Button applyBtn = Btn("应用节点修改", delegate { ApplyFields(); });
+            btnApply = Btn("应用节点修改", delegate { ApplyFields(); });
+            Button applyBtn = btnApply;
             applyBtn.FontSize = 13;
             applyBtn.Padding = new Thickness(10, 7, 10, 7);
             applyBtn.Margin = new Thickness(0, 0, 0, 0);
@@ -306,6 +312,11 @@ namespace KeyOverlay
 
         private void StartCapture()
         {
+            if (canvas.Selection.Count > 1)
+            {
+                status.Text = "多选状态下不能捕获按键，请先只选中一个节点。";
+                return;
+            }
             if (canvas.Selected == null)
             {
                 status.Text = "先选中一个节点再捕获按键。";
@@ -442,19 +453,36 @@ namespace KeyOverlay
 
         public void PopulateFields()
         {
+            List<Node> selList = canvas.Selection;
+            bool multi = selList.Count > 1;
             Node n = canvas.Selected;
             bool has = n != null;
-            bool isStats = has && n.Type == "stats";
-            bool isKey = has && n.Type != "stats";
-            tbLabel.IsEnabled = isKey; tbVk.IsEnabled = isKey; tbX.IsEnabled = has; tbY.IsEnabled = has;
-            tbW.IsEnabled = has; tbH.IsEnabled = has; tbFont.IsEnabled = has; tbRadius.IsEnabled = has;
+
+            bool allStats = has;
+            foreach (Node s in selList)
+            {
+                if (s.Type != "stats") allStats = false;
+            }
+            bool isStats = has && allStats;
+            bool isKey = has && !allStats;
+
+            // 多选时：显示文字、虚拟键码、坐标尺寸全部锁死；字号/圆角/配色/图片可批量改
+            tbLabel.IsEnabled = isKey && !multi;
+            tbVk.IsEnabled = isKey && !multi;
+            tbX.IsEnabled = has && !multi;
+            tbY.IsEnabled = has && !multi;
+            tbW.IsEnabled = has && !multi;
+            tbH.IsEnabled = has && !multi;
+            tbFont.IsEnabled = has;
+            tbRadius.IsEnabled = has;
             tbBg.IsEnabled = has; tbBgP.IsEnabled = has; tbBorder.IsEnabled = has;
             tbText.IsEnabled = has; tbTextP.IsEnabled = has; tbCountColor.IsEnabled = has;
             tbImage.IsEnabled = has; tbImageP.IsEnabled = has;
-            cbCount.IsEnabled = isKey;
-            cbStatsKps.IsEnabled = isStats;
-            cbStatsTotal.IsEnabled = isStats;
-            tbPrefix.IsEnabled = isStats;
+            cbCount.IsEnabled = isKey && !multi;
+            cbStatsKps.IsEnabled = isStats && !multi;
+            cbStatsTotal.IsEnabled = isStats && !multi;
+            tbPrefix.IsEnabled = isStats && !multi;
+            btnCapture.IsEnabled = isKey && !multi;
             if (!has)
             {
                 tbLabel.Text = ""; tbVk.Text = ""; tbX.Text = ""; tbY.Text = ""; tbW.Text = ""; tbH.Text = "";
@@ -462,14 +490,15 @@ namespace KeyOverlay
                 tbBg.Text = ""; tbBgP.Text = ""; tbBorder.Text = ""; tbText.Text = ""; tbTextP.Text = ""; tbCountColor.Text = "";
                 tbImage.Text = ""; tbImageP.Text = "";
                 tbPrefix.Text = "";
+                UpdateSelectionHeader(0);
                 return;
             }
-            tbLabel.Text = n.Label;
-            tbVk.Text = n.Vk.ToString();
-            tbX.Text = n.X.ToString("0.##");
-            tbY.Text = n.Y.ToString("0.##");
-            tbW.Text = n.W.ToString("0.##");
-            tbH.Text = n.H.ToString("0.##");
+            tbLabel.Text = multi ? "多值" : n.Label;
+            tbVk.Text = multi ? "多值" : n.Vk.ToString();
+            tbX.Text = multi ? "多值" : n.X.ToString("0.##");
+            tbY.Text = multi ? "多值" : n.Y.ToString("0.##");
+            tbW.Text = multi ? "多值" : n.W.ToString("0.##");
+            tbH.Text = multi ? "多值" : n.H.ToString("0.##");
             tbFont.Text = n.Font.ToString("0.##");
             tbRadius.Text = n.Radius.ToString("0.##");
             tbBg.Text = n.Bg;
@@ -483,7 +512,23 @@ namespace KeyOverlay
             cbCount.IsChecked = n.ShowCount;
             cbStatsKps.IsChecked = n.ShowStatsKps;
             cbStatsTotal.IsChecked = n.ShowStatsTotal;
-            tbPrefix.Text = n.Prefix;
+            tbPrefix.Text = multi ? "" : n.Prefix;
+            UpdateSelectionHeader(selList.Count);
+        }
+
+        private void UpdateSelectionHeader(int count)
+        {
+            if (selHeader == null) return;
+            if (count <= 1)
+            {
+                selHeader.Text = "选中节点";
+                btnApply.Content = "应用节点修改";
+            }
+            else
+            {
+                selHeader.Text = "已选 " + count + " 个节点（批量）";
+                btnApply.Content = "应用到 " + count + " 个选中";
+            }
         }
 
         private static double Num(TextBox tb, double def)
@@ -495,6 +540,31 @@ namespace KeyOverlay
 
         private void ApplyFields()
         {
+            List<Node> selList = canvas.Selection;
+            if (selList.Count == 0) return;
+
+            if (selList.Count > 1)
+            {
+                // 多选：只批量应用「同一套值能覆盖」的字段；文字/键码/坐标/尺寸保持各自原值
+                foreach (Node t in selList)
+                {
+                    t.Font = Math.Max(0, Num(tbFont, t.Font));
+                    t.Radius = Num(tbRadius, t.Radius);
+                    t.Bg = tbBg.Text.Trim();
+                    t.BgPressed = tbBgP.Text.Trim();
+                    t.Border = tbBorder.Text.Trim();
+                    t.TextColor = tbText.Text.Trim();
+                    t.TextPressed = tbTextP.Text.Trim();
+                    t.CountColor = tbCountColor.Text.Trim();
+                    t.Image = tbImage.Text.Trim();
+                    t.ImagePressed = tbImageP.Text.Trim();
+                }
+                overlay.ReloadFromConfig();
+                canvas.InvalidateVisual();
+                status.Text = "已应用到 " + selList.Count + " 个选中节点（字号/圆角/配色/图片）。";
+                return;
+            }
+
             Node n = canvas.Selected;
             if (n == null) return;
             int vk;
@@ -697,30 +767,49 @@ namespace KeyOverlay
 
         private void DuplicateNode()
         {
-            Node s = canvas.Selected;
-            if (s == null) return;
-            Node n = s.Clone();
-            n.X += 12;
-            n.Y += 12;
-            n.Vk = s.Vk;
-            cfg.Nodes.Add(n);
-            canvas.Selected = n;
+            List<Node> selList = canvas.Selection;
+            if (selList.Count == 0) return;
+            List<Node> made = new List<Node>();
+            foreach (Node s in selList)
+            {
+                Node n = s.Clone();
+                n.X += 12;
+                n.Y += 12;
+                n.Vk = s.Vk;
+                cfg.Nodes.Add(n);
+                made.Add(n);
+            }
+            canvas.SelectMany(made);
             overlay.ReloadFromConfig();
             canvas.InvalidateVisual();
             CanvasSize();
             PopulateFields();
+            status.Text = made.Count > 1
+                ? "已复制 " + made.Count + " 个节点（各偏移 12px）。"
+                : "已复制 1 个节点（偏移 12px）。";
         }
 
         private void DeleteNode()
         {
-            Node s = canvas.Selected;
-            if (s == null) return;
-            cfg.Nodes.Remove(s);
+            List<Node> selList = canvas.Selection;
+            if (selList.Count == 0) return;
+
+            if (selList.Count > 1)
+            {
+                MessageBoxResult r = MessageBox.Show(
+                    "确定删除选中的 " + selList.Count + " 个节点？此操作不可撤销。",
+                    "KeyFlow", MessageBoxButton.OKCancel, MessageBoxImage.Warning);
+                if (r != MessageBoxResult.OK) return;
+            }
+
+            Node[] arr = selList.ToArray();
+            foreach (Node n in arr) cfg.Nodes.Remove(n);
             canvas.Selected = null;
             overlay.ReloadFromConfig();
             canvas.InvalidateVisual();
             CanvasSize();
             PopulateFields();
+            status.Text = arr.Length > 1 ? "已删除 " + arr.Length + " 个节点。" : "已删除 1 个节点。";
         }
 
         private void TestFlash()
@@ -933,11 +1022,16 @@ namespace KeyOverlay
         private EditorWindow host;
         private Config cfg;
         private IKeyState keys;
-        private Node selected;
+        private Node selected;                       // 主选：最后点中的那个，面板与右下角手柄以它为准
+        private readonly List<Node> sel = new List<Node>();   // 当前选中的全部节点（同一类型组）
         private bool dragging;
         private bool resizing;
         private Point dragStart;
         private double origX, origY, origW, origH;
+        private readonly Dictionary<Node, Point> origPos = new Dictionary<Node, Point>();
+        private bool banding;                        // 正在拖框选
+        private bool bandAdd;                        // 框选时是否追加到现有选择（Ctrl）
+        private Point bandStart, bandEnd;
         private const double ZoomFactor = 0.75;
 
         public event Action SelectionChanged;
@@ -963,7 +1057,65 @@ namespace KeyOverlay
         public Node Selected
         {
             get { return selected; }
-            set { selected = value; }
+            set
+            {
+                selected = value;
+                sel.Clear();
+                if (value != null) sel.Add(value);
+            }
+        }
+
+        /// <summary>当前选中的节点集合（只读视图，至少 1 个才代表有选中）。</summary>
+        public List<Node> Selection
+        {
+            get { return sel; }
+        }
+
+        public bool IsSelected(Node n)
+        {
+            return n != null && sel.Contains(n);
+        }
+
+        /// <summary>整体替换选中集合（复制、框选后用）。</summary>
+        public void SelectMany(List<Node> nodes)
+        {
+            sel.Clear();
+            if (nodes != null)
+            {
+                foreach (Node n in nodes)
+                {
+                    if (n != null && !sel.Contains(n)) sel.Add(n);
+                }
+            }
+            selected = sel.Count > 0 ? sel[sel.Count - 1] : null;
+        }
+
+        /// <summary>统计条与普通按键不混选：类型组一致才允许进同一个集合。</summary>
+        public static bool SameGroup(Node a, Node b)
+        {
+            if (a == null || b == null) return false;
+            bool sa = a.Type == "stats";
+            bool sb = b.Type == "stats";
+            return sa == sb;
+        }
+
+        private Rect NodeRect(Node n)
+        {
+            return new Rect(20 + n.X * Zoom, 20 + n.Y * Zoom, n.W * Zoom, n.H * Zoom);
+        }
+
+        private Rect BandRect()
+        {
+            double x1 = Math.Min(bandStart.X, bandEnd.X);
+            double y1 = Math.Min(bandStart.Y, bandEnd.Y);
+            double x2 = Math.Max(bandStart.X, bandEnd.X);
+            double y2 = Math.Max(bandStart.Y, bandEnd.Y);
+            return new Rect(20 + x1 * Zoom, 20 + y1 * Zoom, (x2 - x1) * Zoom, (y2 - y1) * Zoom);
+        }
+
+        private static bool Intersects(Rect a, Rect b)
+        {
+            return a.Left <= b.Right && a.Right >= b.Left && a.Top <= b.Bottom && a.Bottom >= b.Top;
         }
 
         private Point ToModel(Point p)
@@ -1024,12 +1176,7 @@ namespace KeyOverlay
                     sf.MaxTextWidth = Math.Max(4, r.Width - 8);
                     sf.Trimming = TextTrimming.CharacterEllipsis;
                     dc.DrawText(sf, new Point(r.X, r.Y + (r.Height - sf.Height) / 2));
-                    if (n == selected)
-                    {
-                        Pen ssel = new Pen(new SolidColorBrush(Color.FromRgb(0, 122, 255)), 2);
-                        dc.DrawRectangle(null, ssel, r);
-                        dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0, 122, 255)), null, new Rect(r.Right - 5, r.Bottom - 5, 10, 10));
-                    }
+                    DrawSelection(dc, n, r);
                     continue;
                 }
 
@@ -1043,25 +1190,30 @@ namespace KeyOverlay
                 ft.Trimming = TextTrimming.CharacterEllipsis;
                 dc.DrawText(ft, new Point(r.X, r.Y + (r.Height - ft.Height) / 2));
 
-                if (n == selected)
-                {
-                    Pen sel = new Pen(new SolidColorBrush(Color.FromRgb(0, 122, 255)), 2);
-                    dc.DrawRectangle(null, sel, r);
-                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0, 122, 255)), null, new Rect(r.Right - 5, r.Bottom - 5, 10, 10));
-                }
+                DrawSelection(dc, n, r);
             }
 
             FormattedText hint = new FormattedText(
-                "拖动移动 · 右下角改大小 · 方向键微调(Shift=步长) · 按住 Alt 拖动不吸附",
+                "拖动移动 · 右下角改大小 · Ctrl+单击多选 · 空白处拖框选 · 方向键微调(Shift=步长) · 按住 Alt 拖动不吸附",
                 CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                 new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
                 11, new SolidColorBrush(Color.FromRgb(120, 128, 138)), 1.0);
             dc.DrawText(hint, new Point(20, Height - 18));
 
+            if (banding)
+            {
+                Rect band = BandRect();
+                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(38, 0, 122, 255)),
+                    new Pen(new SolidColorBrush(Color.FromArgb(170, 0, 122, 255)), 1), band);
+            }
+
             if (selected != null)
             {
+                string head = sel.Count > 1
+                    ? "已选 " + sel.Count + " 个 · 主选 "
+                    : "";
                 FormattedText info = new FormattedText(
-                    "X=" + selected.X.ToString("0.##") + "  Y=" + selected.Y.ToString("0.##") +
+                    head + "X=" + selected.X.ToString("0.##") + "  Y=" + selected.Y.ToString("0.##") +
                     "  W=" + selected.W.ToString("0.##") + "  H=" + selected.H.ToString("0.##") +
                     (cfg.Snap ? "  吸附 " + Step.ToString("0") + "px" : "  吸附关"),
                     CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
@@ -1071,18 +1223,61 @@ namespace KeyOverlay
             }
         }
 
+        private void DrawSelection(DrawingContext dc, Node n, Rect r)
+        {
+            if (!IsSelected(n)) return;
+            Pen pen = new Pen(new SolidColorBrush(Color.FromRgb(0, 122, 255)), 2);
+            dc.DrawRectangle(null, pen, r);
+            if (n == selected)
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0, 122, 255)), null,
+                    new Rect(r.Right - 5, r.Bottom - 5, 10, 10));
+        }
+
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonDown(e);
             Point p = e.GetPosition(this);
             Point m = ToModel(p);
             Focus();
+            bool ctrl = (Keyboard.Modifiers & ModifierKeys.Control) != 0;
             Node hit = HitTest(m);
+
             if (hit != null)
             {
-                selected = hit;
-                Rect r = new Rect(20 + hit.X * Zoom, 20 + hit.Y * Zoom, hit.W * Zoom, hit.H * Zoom);
-                if (p.X >= r.Right - 10 && p.Y >= r.Bottom - 10)
+                if (ctrl)
+                {
+                    // Ctrl+单击：加/减选（不同类型组互斥）
+                    if (IsSelected(hit))
+                    {
+                        sel.Remove(hit);
+                        if (selected == hit) selected = sel.Count > 0 ? sel[sel.Count - 1] : null;
+                    }
+                    else
+                    {
+                        if (sel.Count > 0 && !SameGroup(sel[0], hit)) sel.Clear();
+                        sel.Add(hit);
+                        selected = hit;
+                    }
+                    if (SelectionChanged != null) SelectionChanged();
+                    InvalidateVisual();
+                    return;
+                }
+
+                if (!IsSelected(hit))
+                {
+                    sel.Clear();
+                    sel.Add(hit);
+                    selected = hit;
+                }
+                else if (selected == null)
+                {
+                    selected = hit;
+                }
+
+                Rect r = NodeRect(hit);
+                bool handle = hit == selected && sel.Count == 1 &&
+                              p.X >= r.Right - 10 && p.Y >= r.Bottom - 10;
+                if (handle)
                 {
                     resizing = true;
                 }
@@ -1092,11 +1287,22 @@ namespace KeyOverlay
                 }
                 dragStart = m;
                 origX = hit.X; origY = hit.Y; origW = hit.W; origH = hit.H;
+                origPos.Clear();
+                foreach (Node n in sel) origPos[n] = new Point(n.X, n.Y);
                 CaptureMouse();
             }
             else
             {
-                selected = null;
+                banding = true;
+                bandAdd = ctrl;
+                bandStart = m;
+                bandEnd = m;
+                if (!ctrl)
+                {
+                    sel.Clear();
+                    selected = null;
+                }
+                CaptureMouse();
             }
             if (SelectionChanged != null) SelectionChanged();
             InvalidateVisual();
@@ -1105,8 +1311,15 @@ namespace KeyOverlay
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
-            if (selected == null) return;
             Point m = ToModel(e.GetPosition(this));
+
+            if (banding)
+            {
+                bandEnd = m;
+                InvalidateVisual();
+                return;
+            }
+            if (selected == null) return;
             double dx = m.X - dragStart.X;
             double dy = m.Y - dragStart.Y;
             if (resizing)
@@ -1137,9 +1350,18 @@ namespace KeyOverlay
                     ny = Math.Round(origY + dy);
                 }
                 // 坐标不许为负：否则节点会跑到画布外，看不见也点不到。
-                selected.X = Math.Max(0, nx);
-                selected.Y = Math.Max(0, ny);
-                if (host != null) host.GrowCanvasFor(selected);
+                nx = Math.Max(0, nx);
+                ny = Math.Max(0, ny);
+                double ddx = nx - origX;
+                double ddy = ny - origY;
+                foreach (Node n in sel)
+                {
+                    Point o;
+                    if (!origPos.TryGetValue(n, out o)) continue;
+                    n.X = Math.Max(0, o.X + ddx);
+                    n.Y = Math.Max(0, o.Y + ddy);
+                    if (host != null) host.GrowCanvasFor(n);
+                }
                 InvalidateVisual();
             }
         }
@@ -1147,6 +1369,30 @@ namespace KeyOverlay
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             base.OnMouseLeftButtonUp(e);
+
+            if (banding)
+            {
+                banding = false;
+                ReleaseMouseCapture();
+                Rect band = BandRect();
+                List<Node> inside = new List<Node>();
+                foreach (Node n in cfg.Nodes)
+                {
+                    if (!Intersects(NodeRect(n), band)) continue;
+                    if (sel.Count > 0 && !SameGroup(sel[0], n)) continue;
+                    inside.Add(n);
+                }
+                if (!bandAdd) sel.Clear();
+                foreach (Node n in inside)
+                {
+                    if (!sel.Contains(n)) sel.Add(n);
+                }
+                selected = sel.Count > 0 ? sel[sel.Count - 1] : null;
+                if (SelectionChanged != null) SelectionChanged();
+                InvalidateVisual();
+                return;
+            }
+
             if (dragging || resizing)
             {
                 dragging = false;
@@ -1165,17 +1411,21 @@ namespace KeyOverlay
             if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) d = Step;
             else if ((Keyboard.Modifiers & ModifierKeys.Control) != 0) d = 10;
             else d = 1;
-            if (e.Key == Key.Left) selected.X -= d;
-            else if (e.Key == Key.Right) selected.X += d;
-            else if (e.Key == Key.Up) selected.Y -= d;
-            else if (e.Key == Key.Down) selected.Y += d;
+            double dx = 0, dy = 0;
+            if (e.Key == Key.Left) dx = -d;
+            else if (e.Key == Key.Right) dx = d;
+            else if (e.Key == Key.Up) dy = -d;
+            else if (e.Key == Key.Down) dy = d;
             else return;
-            selected.X = Math.Max(0, Math.Round(selected.X));
-            selected.Y = Math.Max(0, Math.Round(selected.Y));
+            foreach (Node n in sel)
+            {
+                n.X = Math.Max(0, Math.Round(n.X + dx));
+                n.Y = Math.Max(0, Math.Round(n.Y + dy));
+                if (host != null) host.GrowCanvasFor(n);
+            }
             if (host != null)
             {
                 host.PopulateFields();
-                host.GrowCanvasFor(selected);
                 host.RefreshOverlay();
             }
             InvalidateVisual();
