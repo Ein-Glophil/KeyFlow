@@ -3,6 +3,7 @@
 ![版本](https://img.shields.io/badge/version-1.2.0-38E1B0)
 ![平台](https://img.shields.io/badge/platform-Windows%20x64-blue)
 ![许可](https://img.shields.io/badge/license-MIT-green)
+[![更新日志](https://img.shields.io/badge/changelog-%E6%9F%A5%E7%9C%8B-38E1B0)](CHANGELOG.md)
 
 **v1.2.0 ｜ 2026 ｜ [下载](https://github.com/EinGlophil/KeyFlow/releases/latest)**
 
@@ -51,8 +52,9 @@
 4. 如果 Windows 提示「Windows 已保护你的电脑」：这是无签名软件的正常提示，点「更多信息 → 仍要运行」即可；或在「Windows 安全中心 → 应用和浏览器控制 → 基于声誉的保护」里关掉「检查应用和文件」
 5. 启动时按键会从左到右快速扫一遍、整排亮一下再回落（约 0.3 秒，自检用）。不想看：`keyflow.json` 里 `"bootFlash": false`
 
-## 使用
+每个版本的改动见 [CHANGELOG.md](CHANGELOG.md)。
 
+## 使用
 热键：
 
 | 热键 | 作用 |
@@ -311,23 +313,7 @@ KeyFlow.exe --selftest-profiles          :: 多配置增删改
 | `crash.log` | 未捕获异常堆栈 |
 | `run.cmd` | 双击启动 |
 | `update.cmd` | 新旧 exe 换版用（等旧进程退出再替换） |
-
-## 更新日志
-
-### v1.2.0（2026-12-08）
-
-- **修复输入法卡顿**：键盘钩子挪到独立线程，按键处理不再堵 UI 线程
-- **去掉全局轮询**：删除每 12ms 一次的 `GetAsyncKeyState` 扫描，只保留钩子
-- **文本渲染缓存**：每帧只重建变化的数字，106 键布局下不再每帧新建上万对象
-- **空闲停帧**：静止 1.5 秒自动停止重绘，空闲 CPU 降到约 0%，按键立刻唤醒
-- **OBS 可采集**：悬浮窗加标题、去掉 `WS_EX_TOOLWINDOW`，「窗口采集」直接能选到
-- **帧耗时统计**：配置 `"frameStats": true` 时，日志每 5 秒输出 `FRAME fps=... handlerAvg=...ms`
-
-### v1.1.0（2026-12-05）
-
-- 鼠标计数：左 / 右 / 中 / 侧1 / 侧2 当普通按键，计数、历史、键流、统计条全包
-- 工具栏「＋ 鼠标键 ▾」一键生成 2 / 3 / 5 键组合，可重复添加
-- 自定义节点、多套配置、历史计数、网格吸附、窗口夹进屏幕
+| `CHANGELOG.md` | 版本更新记录 |
 
 ## 已知限制
 
