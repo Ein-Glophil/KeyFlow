@@ -41,7 +41,7 @@
 | 包 | 内容 | 适合 |
 | --- | --- | --- |
 | `KeyFlow-v1.2.0-win64.zip` | `KeyFlow.exe` + 本 README | 只想用 |
-| `KeyFlow-v1.2.0-src.zip` | `src\` 全部源码 + 构建脚本 | 想改 / 自己编译 |
+| `KeyFlow-v1.2.0-src.zip` | `src\` 全部源码 + `docs\` 文档 + 构建脚本 | 想改 / 自己编译 |
 
 1. 解压到**普通目录**（不要放 `Program Files`，那里写不进配置）
 2. 双击 `KeyFlow.exe`（或 `run.cmd`）
